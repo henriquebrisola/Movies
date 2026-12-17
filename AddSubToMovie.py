@@ -1,5 +1,6 @@
 from ast import pattern
 from importlib.resources import files
+import json
 import os
 import sys
 import subprocess
@@ -26,7 +27,7 @@ def get_config_file_path():
 def check_get_default_folder_path_in_config():
     config_file_path = get_config_file_path()
     if os.path.isfile(config_file_path):
-        with open(config_file_path, 'r') as config_file:
+        with open(config_file_path, 'r', encoding='utf-8') as config_file:
             for line in config_file:
                 if line.startswith('default_folder_path='):
                     print(f"Default folder path found in config: {line.split('=', 1)[1].strip()}")
@@ -47,7 +48,7 @@ def set_default_folder(default_folder_path):
     config_file_path = check_get_default_folder_path_in_config()
     if config_file_path is not None:
         if os.path.isfile(config_file_path):
-            with open(config_file_path, 'r') as config_file:
+            with open(config_file_path, 'r', encoding='utf-8') as config_file:
                 for line in config_file:
                     if line.startswith('default_folder_path='):
                         print(f"Default folder path currently set to: {line.split('=', 1)[1].strip()}")
@@ -66,7 +67,7 @@ def write_config_file(incomming_config):
     found_config_key_in_file = False
     # Read existing config file if it exists and update the value for the incoming config key, otherwise add the new key-value pair
     if os.path.isfile(config_file_path):
-        with open(config_file_path, 'r') as config_file:
+        with open(config_file_path, 'r', encoding="utf-8") as config_file:
             for line in config_file:
                 current_config_key = line.split('=')[0]
                 current_config_value = line.split('=')[1]
@@ -84,48 +85,39 @@ def write_config_file(incomming_config):
              outgoing_config_key_value[index] = line + '\n'
         elif (index == len(outgoing_config_key_value) - 1) and line.endswith('\n'):
             outgoing_config_key_value[index] = line.strip('\n')
-    print(f"Config to be written: {(''.join(outgoing_config_key_value))}")
+    #print(f"Config to be written: {(''.join(outgoing_config_key_value))}")
     if not os.path.exists(config_dir):
         os.makedirs(config_dir)
-    with open(config_file_path, 'w') as config_file:
+    with open(config_file_path, 'w', encoding='utf-8') as config_file:
         config_file.write(''.join(outgoing_config_key_value))
     print(f"Config file created at {config_file_path} with the following content:\n{''.join(outgoing_config_key_value)}")
 
-def get_text_codecs_config():
+def get_config(config_key):
     config_file_path = get_config_file_path()
     if os.path.isfile(config_file_path):
-        with open(config_file_path, 'r') as config_file:
+        with open(config_file_path, 'r', encoding='utf-8') as config_file:
             for line in config_file:
-                if line.startswith('text_codecs='):
-                    print(f"Text codecs found in config: {line.split('=', 1)[1].strip()}")
-                    return line.split('=', 1)[1].strip().split(',')
+                if line.startswith(f'{config_key}='):
+                    #print(f"Config {config_key} found in config: {line.split('=', 1)[1].strip()}")
+                    return line.split('=', 1)[1].strip()
     return None
 
-def get_languages_config():
-    config_file_path = get_config_file_path()
-    if os.path.isfile(config_file_path):
-        with open(config_file_path, 'r') as config_file:
-            for line in config_file:
-                if line.startswith('languages='):
-                    print(f"Languages found in config: {line.split('=', 1)[1].strip()}")
-                    return line.split('=', 1)[1].strip().split(',')
-    return None
+def ask_config(config_key):
+    print(f"Current value for {config_key}: {get_config(config_key)}")
+    config_value = input(f"Enter the config_key (formated in json): ")
+    write_config_file(f'{config_key}={json.dumps(config_value)}')
 
-def set_default_text_codecs_in_config_if_not_exists(skip_input=False):
-    if get_text_codecs_config() is None:
+def set_default_config_if_not_exists(skip_input=False):
+    if get_config('text_codecs') is None:
         text_codecs = ['subrip', 'ass', 'ssa', 'webvtt', 'mov_text', 'srt']
-        write_config_file('text_codecs=' + ','.join(text_codecs))
+        write_config_file('text_codecs=' + json.dumps(text_codecs))
     elif not skip_input:
-        text_codecs = input("Enter the text codecs (comma-separated): ").split(',')
-        write_config_file('text_codecs=' + ','.join(text_codecs))
-
-def set_default_languages_in_config_if_not_exists(skip_input=False):
-    if get_languages_config() is None:
-        languages = ['eng', 'Inglês', 'English', 'en']
-        write_config_file('languages=' + ','.join(languages))
+        ask_config('text_codecs')
+    if get_config('languages') is None:
+        languages = {'english': ['eng', 'Inglês', 'English', 'en', 'en-us'], 'portuguese': ['por', 'Português', 'Portuguese', 'pt', 'pt-br']}
+        write_config_file('languages=' + json.dumps(languages))
     elif not skip_input:
-        languages = input("Enter the languages (comma-separated): ").split(',')
-        write_config_file('languages=' + ','.join(languages))
+        ask_config('languages')
 
 def check_ffmpeg_installed():
     try:
@@ -154,7 +146,7 @@ def process_videos_from_csv_list(csv_folder_path, skip_update_csv_list_movies=Fa
     else:
         print("CSV file found. Skipping update of video statuses to the list as per flag.")
     
-    with open(csv_file_path, 'r', newline='') as csvfile:
+    with open(csv_file_path, 'r', newline='', encoding='utf-8') as csvfile:
         reader = csv.DictReader(csvfile)
         for row in reader:
             movie_path = row['Movie Path']
@@ -177,6 +169,62 @@ def process_videos_from_csv_list(csv_folder_path, skip_update_csv_list_movies=Fa
         print("Updating video statuses to the list...")
         export_movies_in_folder_to_csv(check_get_default_folder_path_in_config())
 
+def check_if_movie_has_text_subtitles(movie_path, language_to_be_checked):
+    # Implementation for checking if a movie has text subtitles in a specific language
+    print("  Checking movie:", movie_path)
+    has_english_text_sub = False
+    has_portuguese_text_sub = False
+
+    folder_path = os.path.dirname(movie_path)
+    has_processed_movie_in_folder = any(f.startswith('SRT-') for f in os.listdir(folder_path) if os.path.isfile(os.path.join(folder_path, f)))
+    
+    if has_processed_movie_in_folder:
+        # TODO: check if the processed movie has either English or Portuguese text subtitles, and set the flags accordingly
+        has_english_text_sub = True
+    else:
+        try:
+            ffprobe_command = [
+                'ffprobe',
+                '-i', movie_path,
+                '-show_streams',
+                '-select_streams', 's',
+                '-v', '0'
+            ]
+            
+            codec = None
+            language_in_movie = None
+            subtitle_index = 1
+
+            text_codecs = get_config("text_codecs")
+            language_to_be_checked = get_config("languages")
+            result = subprocess.run(ffprobe_command, capture_output=True, text=True, check=True, encoding='utf-8')
+            if result.stdout:
+                for line in result.stdout.splitlines():
+                    if line.startswith('codec_name='):
+                        codec = line.split('=', 1)[1]
+                    if line.startswith('language=') or line.startswith('TAG:language='):
+                        language_in_movie = line.split('=', 1)[1]
+                    if language_in_movie in language_to_be_checked and codec in text_codecs:
+                        has_english_text_sub = True
+                    if language_in_movie == "por" and codec in text_codecs:
+                        has_portuguese_text_sub = True
+                    if line == "[/STREAM]": # cleans up after each subtitle language
+                        if language_in_movie not in language_to_be_checked or codec not in text_codecs:
+                            print(f"    Found subtitle stream with codec: {codec} and language: {language_in_movie} over index: {subtitle_index}, but it does not meet criteria for English text subtitles.")
+                        if language_in_movie in language_to_be_checked and codec in text_codecs:
+                            print(f"    Found subtitle stream with codec: {codec} and language: {language_in_movie} over index: {subtitle_index}, it does meet criteria for English text subtitles.")
+                        subtitle_index += 1
+                        codec = None
+                        language_in_movie = None
+        except subprocess.CalledProcessError:
+            # If ffprobe fails, assume no subs
+            has_english_text_sub = False
+            has_portuguese_text_sub = False
+        except UnicodeDecodeError:
+            print("UnicodeDecodeError")
+        except Exception as e:
+            print(f"Error occurred while checking {movie_path}: {e}")
+
 def export_movies_in_folder_to_csv(default_folder_path):
     # List folders
     folders = [f for f in os.listdir(default_folder_path)
@@ -194,55 +242,8 @@ def export_movies_in_folder_to_csv(default_folder_path):
                        and f.endswith(('.mp4', '.mkv'))
                        and not f.startswith('SRT-')]
 
-        has_processed_movie_in_folder = any(f.startswith('SRT-') for f in os.listdir(folder_path) if os.path.isfile(os.path.join(folder_path, f)))
-
         for movie_file in movie_files:
-            print("  Checking movie:", movie_file)
-            movie_path = os.path.join(folder_path, movie_file)
-            has_english_text_sub = False
-
-            if has_processed_movie_in_folder:
-                has_english_text_sub = True
-            else:
-                try:
-                    ffprobe_command = [
-                        'ffprobe',
-                        '-i', movie_path,
-                        '-show_streams',
-                        '-select_streams', 's',
-                        '-v', '0'
-                    ]
-                    
-                    codec = None
-                    language = None
-                    subtitle_index = 1
-
-                    text_codecs = get_text_codecs_config()
-                    languages = get_languages_config()
-                    result = subprocess.run(ffprobe_command, capture_output=True, text=True, check=True, encoding='utf-8')
-                    if result.stdout:
-                        for line in result.stdout.splitlines():
-                            if line.startswith('codec_name='):
-                                codec = line.split('=', 1)[1]
-                            if line.startswith('language=') or line.startswith('TAG:language='):
-                                language = line.split('=', 1)[1]
-                            if language in languages and codec in text_codecs:
-                                has_english_text_sub = True
-                            if line == "[/STREAM]": # cleans up after each subtitle language
-                                if language not in languages or codec not in text_codecs:
-                                    print(f"    Found subtitle stream with codec: {codec} and language: {language} over index: {subtitle_index}, but it does not meet criteria for English text subtitles.")
-                                if language in languages and codec in text_codecs:
-                                    print(f"    Found subtitle stream with codec: {codec} and language: {language} over index: {subtitle_index}, it does meet criteria for English text subtitles.")
-                                subtitle_index += 1
-                                codec = None
-                                language = None
-                except subprocess.CalledProcessError:
-                    # If ffprobe fails, assume no subs
-                    has_english_text_sub = False
-                except UnicodeDecodeError:
-                    print("UnicodeDecodeError")
-                except Exception as e:
-                    print(f"Error occurred while checking {movie_file}: {e}")
+            check_if_movie_has_text_subtitles(os.path.join(folder_path, movie_file), get_config("languages"))
             
             for f in os.listdir(folder_path):
                 if f.endswith(('.srt')) and os.path.isfile(os.path.join(folder_path, f)):
@@ -273,14 +274,23 @@ def export_movies_in_folder_to_csv(default_folder_path):
                 'MoviePath': movie_path,
                 'SubtitlePath': subtitle_file_path,
                 'has_english_text_sub': has_english_text_sub,
+                'has_portuguese_text_sub': has_portuguese_text_sub
             })
 
     csv_path = os.path.join(default_folder_path, 'movies_subtitle_status.csv')
-    with open(csv_path, 'w', newline='') as csvfile:
+    with open(csv_path, 'w', newline='', encoding='utf-8') as csvfile:
         writer = csv.writer(csvfile)
-        writer.writerow(['Folder', 'Movie Name', 'Movie File', 'Movie Path', 'Subtitle Path', 'Has English Text Subtitles'])
+        writer.writerow(['Folder', 'Movie Name', 'Movie File', 'Movie Path', 'Subtitle Path', 'Has English Text Subtitles', 'Has Portuguese Text Subtitles'])
         for row in movies_status:
-            writer.writerow([row['folder'], row['movie_name'], row['movie_file'], row['MoviePath'], row['SubtitlePath'], 'Yes' if row['has_english_text_sub'] else 'No'])
+            writer.writerow([
+                row['folder'],
+                row['movie_name'],
+                row['movie_file'],
+                row['MoviePath'],
+                row['SubtitlePath'],
+                'Yes' if row['has_english_text_sub'] else 'No',
+                'Yes' if row['has_portuguese_text_sub'] else 'No'
+            ])
 
     print(f"Results saved to {csv_path}")
 
@@ -377,10 +387,10 @@ def add_subtitle_to_video(folder_path, movie_path=None, subtitle_path=None):
             subtitle_path = select_subtitle_file_from_folder(movie_path)
         if os.path.isfile(movie_path) and subtitle_path is None:
             subtitle_path = select_subtitle_file_from_folder(movie_path)
-        if not os.path.isfile(movie_path):
+        if not movie_path:
             print("Invalid movie file path provided.")
             return
-        if not os.path.isfile(subtitle_path):
+        if not subtitle_path:
             print("Invalid subtitle file path provided.")
             return
 
@@ -442,14 +452,14 @@ def add_subtitle_to_video(folder_path, movie_path=None, subtitle_path=None):
     base_ffmpeg_command = [
         'ffmpeg',
         '-i', movie_path,
-        '-sub_charenc', 'ISO8859-9',  # Character encoding for subtitles
+        '-sub_charenc', 'ISO8859-9',           # Character encoding for subtitles
         '-i', subtitle_path,
-        '-c:v', 'copy',              # Video: copy (no re-encoding)
-        '-metadata:s:s:2', 'language=eng',  # Set subtitle language to English
+        '-c:v', 'copy',                        # Video: copy (no re-encoding)
+        '-metadata:s:s:2', 'language=eng',     # Set subtitle language to English
         '-metadata:s:s:2', 'title="English"',  # Set subtitle title to English
         '-metadata', f'title=SRT-{movie_name}',
         *audio_codec_param,          # Audio parameters determined above
-        '-y',                         # Overwrite output file if it already exists
+        '-y',                        # Overwrite output file if it already exists
         output_movie_path            # Output file path
     ]
 
@@ -492,7 +502,7 @@ def add_subtitle_to_video(folder_path, movie_path=None, subtitle_path=None):
 def get_english_pgs_subtitles_streams(movie_path):
     # get video-type substitles streams info using ffprobe and return a list of subtitle stream indexes that are in English
     pgs_codec = 'hdmv_pgs_subtitle'
-    languages = get_languages_config()
+    languages = get_config("languages")
     ffprobe_command = [
         'ffprobe',
         '-i', movie_path,
@@ -567,17 +577,20 @@ def list_video_files_in_folder(folder_path):
     return video_files
 
 if __name__ == "__main__":
-    #export_english_pgs_subtitles_streams_to_sup_file(r"E:\Videos\Kill la Kill [1080] - Copy")
+    #export_english_pgs_subtitles_streams_to_sup_file(r"E:\Videos\path")
 
-    ensure_ffmpeg_installed() # Check if FFMPEG is installed before proceeding
-    
-    if check_get_default_folder_path_in_config() is None: # If no default folder path is set in config, prompt user to set it
+    # Check if FFMPEG is installed before proceeding
+    ensure_ffmpeg_installed() 
+
+    # If no default folder path is set in config, prompt user to set it
+    if check_get_default_folder_path_in_config() is None: 
         set_default_folder(None)
-    
-    set_default_text_codecs_in_config_if_not_exists(skip_input=True) # If no text codecs are set in config, prompt user to set default text codecs
-    set_default_languages_in_config_if_not_exists(skip_input=True) # If no languages are set in config, prompt user to set default languages
-    
-    while True: # Loop to allow user to choose different options until they choose to exit
+
+    # If no text codecs or languages are set in config, prompt user to set default text codecs and/or languages
+    set_default_config_if_not_exists(skip_input=True) 
+
+    # Loop to allow user to choose different options until they choose to exit
+    while True: 
         print("\n=== Add Subtitles to Movies Script ===")
         print("Select an option:")
         print("1. Process video with subtitles")
@@ -587,7 +600,7 @@ if __name__ == "__main__":
         print("5. Get default folder path")
         print("6. Set default text codecs in config")
         print("7. Set default languages in config")
-        print("8. Run a function manually (e.g., export_english_pgs_subtitles_streams_to_sup_file(r\"E:\\Videos\\Kill la Kill [1080] - Copy\"))")
+        print("8. Run a function manually (e.g., export_english_pgs_subtitles_streams_to_sup_file(r\"E:\\Videos\\path\"))")
         print("9. Exit")
         choice = input("Enter choice number: ").strip()
         if choice == '1':
@@ -609,9 +622,9 @@ if __name__ == "__main__":
             else:
                 print("No default folder path set.")
         elif choice == '6':
-            set_default_text_codecs_in_config_if_not_exists()
+            ask_config('text_codecs')
         elif choice == '7':
-            set_default_languages_in_config_if_not_exists()
+            ask_config('languages')
         elif choice == '8':
             print("Enter function to run (press Enter on an empty line to finish):")
             lines = []
