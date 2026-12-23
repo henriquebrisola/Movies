@@ -1,1 +1,12 @@
-*.pyc
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+movies_subtitle_status.csv
+*.tmp.mp4
+*.tmp.mkv
